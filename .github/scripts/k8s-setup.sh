@@ -312,7 +312,16 @@ setup_k3s() {
 
 setup_k0s() {
     free_disk_space
-    echo "📦 Installing K0s..." && curl -sSLf https://get.k0s.sh | sudo sh
+    # TODO: drop the pin once k0s fixes v1.37.3, whose kube-apiserver answers
+    # protobuf /openapi/v2 requests with HTTP 503 ("Quantity_v2 has invalid
+    # properties"). helm requests that format, so `helm install` fails with "the
+    # server is currently unable to handle the request" (kubectl uses JSON and
+    # is unaffected). helm's --disable-openapi-validation does not help: helm
+    # hard-codes validation for --create-namespace and for hooks.
+    # Relevant issue on k0s: https://github.com/k0sproject/k0s/issues/9030
+    local k0s_version="${K0S_VERSION:-v1.37.2+k0s.1}"
+    echo "📦 Installing K0s ${k0s_version}..." \
+        && curl -sSLf https://get.k0s.sh | sudo env K0S_VERSION="${k0s_version}" sh
     sudo k0s install controller --single ${1:-}
     sudo mkdir -p /etc/k0s && k0s config create | sudo tee /etc/k0s/k0s.yaml
     sudo sed -i 's/metricsPort: 8080/metricsPort: 9999/' /etc/k0s/k0s.yaml && sudo k0s start
